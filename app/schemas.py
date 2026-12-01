@@ -1,5 +1,5 @@
 #Camada de schemas, para organização dos dados em estrutura lógica
-
+from typing import List, Literal
 from pydantic import BaseModel, Field
 
 #Valores que serão aceitos e depois exibidos no swagger
@@ -30,3 +30,43 @@ class UsuarioOut(Saida): #Não retorna senha
     email: str
     perfil: str
     pontos: int
+
+#Clasess de dados de unidades, produtos e estoques
+class UnidadeIn(BaseModel):
+    nome: str = Field(min_length=2, max_length=120)
+    cidade: str = Field(min_length=2, max_length=80)
+
+class UnidadeOut(Saida):
+    id: int
+    nome: str
+    cidade: str
+
+class ProdutoIn(BaseModel):
+    nome: str = Field(min_length=2, max_length=120)
+    preco: float = Field(gt=0)
+    unidadeId: int
+    sazonal: bool = False
+
+class ProdutoOut(Saida):
+    id: int
+    nome: str
+    preco: float
+    estoque: int
+    sazonal: bool
+    unidadeId: int
+
+class ProdutoPagina(BaseModel):
+    items: List[ProdutoOut]
+    page: int
+    limit: int
+    total: int
+
+class MovimentoEstoqueIn(BaseModel):
+    produtoId: int
+    tipo: Literal["ENTRADA", "SAIDA"]
+    quantidade: int = Field(gt=0)
+
+class EstoqueOut(Saida):
+    id: int
+    nome: str
+    estoque: int

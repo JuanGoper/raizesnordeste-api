@@ -24,6 +24,22 @@ class Usuario(Base):
     consentimentoFidelidade = Column(Boolean, default=False)
     dataConsentimento = Column(DateTime)
 
+class Unidade(Base):
+    __tablename__ = "unidades"
+    id = Column(Integer, primary_key=True)
+    nome = Column(String)
+    cidade = Column(String)
+
+class Produto(Base):
+    __tablename__ = "produtos"
+    id = Column(Integer, primary_key=True)
+    nome = Column(String)
+    preco = Column(Float)
+    estoque = Column(Integer, default=0)
+    sazonal = Column(Boolean, default=False)  #Para itens não permanentes no cardápio
+    ativo = Column(Boolean, default=True) #Para possibilitar exibir produtos fora de estoque
+    unidadeId = Column(Integer, ForeignKey("unidades.id"))  #Para identificação de produtos exclusivos de determinada unidade
+
 class LogAuditoria(Base):
     __tablename__ = "logs_auditoria"
     id = Column(Integer, primary_key=True)
