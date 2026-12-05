@@ -109,3 +109,31 @@ class PedidoPagina(BaseModel):
 
 class StatusIn(BaseModel):
     status: Status
+
+class PagamentoIn(BaseModel): #Simulado
+    pedidoId: int
+    formaPagamento: Literal["MOCK"] = "MOCK"
+    simulacao: Literal["APROVADO", "RECUSADO", "INDISPONIVEL"] = "APROVADO"
+
+class PagamentoOut(BaseModel): #Simulado
+    id: int
+    pedidoId: int
+    status: str
+    statusPedido: str
+    valor: float
+    formaPagamento: str
+    codigoTransacao: Optional[str]
+    mensagem: Optional[str]
+
+#Classes de dados de fidelidade e auditoria
+class ResgateIn(BaseModel):
+    pontos: int = Field(gt=0)
+
+class ResgateOut(BaseModel):
+    pontosResgatados: int
+    descontoGerado: float
+    saldoPontos: int
+
+class SaldoOut(BaseModel):
+    saldoPontos: int
+    valorEquivalente: float

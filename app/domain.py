@@ -9,6 +9,8 @@ Base = declarative_base()
 #Regras de status de pedidos
 TRANSICOES = {"PAGO": ["EM_PREPARO"], "EM_PREPARO": ["PRONTO"], "PRONTO": ["ENTREGUE"]}
 PODE_CANCELAR = ["AGUARDANDO_PAGAMENTO", "PAGAMENTO_RECUSADO", "PAGO", "EM_PREPARO"]
+PODE_PAGAR = ["AGUARDANDO_PAGAMENTO", "PAGAMENTO_RECUSADO"]
+VALOR_PONTO = 0.10  #Cada ponto do programa de fidelidade vale 10 centavos no resgate
 
 def agora(): #Função para registro de operações
     return datetime.now(timezone.utc).replace(tzinfo=None)
@@ -63,6 +65,17 @@ class ItemPedido(Base):
     produtoId = Column(Integer, ForeignKey("produtos.id"))
     quantidade = Column(Integer)
     precoUnitario = Column(Float)
+
+class Pagamento(Base): #Pagamento simulado, mock
+    __tablename__ = "pagamentos"
+    id = Column(Integer, primary_key=True)
+    pedidoId = Column(Integer, ForeignKey("pedidos.id"))
+    formaPagamento = Column(String)
+    valor = Column(Float)
+    status = Column(String)
+    codigoTransacao = Column(String)
+    mensagem = Column(String)
+    criadoEm = Column(DateTime, default=agora)
 
 class LogAuditoria(Base):
     __tablename__ = "logs_auditoria"

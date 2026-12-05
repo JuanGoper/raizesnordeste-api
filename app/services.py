@@ -3,7 +3,8 @@
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from app import infra
-from app.domain import LogAuditoria, Usuario, agora, Unidade, Produto, Pedido, ItemPedido, TRANSICOES, PODE_CANCELAR
+from app.domain import LogAuditoria, Usuario, agora, Unidade, Produto, Pedido, ItemPedido, TRANSICOES, PODE_CANCELAR, \
+    PODE_PAGAR, Pagamento, VALOR_PONTO
 
 
 def erro(status, mensagem):
@@ -164,7 +165,59 @@ def cancelar_pedido(db: Session, usuario, pedido_id):
         raise erro(409, "Pedido em " + pedido.status + " não pode mais ser cancelado.")
     for item in pedido.itens:
         db.get(Produto, item.produtoId).estoque += item.quantidade #Retorna ao estoque
+    if pedido.pontosGerados:
+        db.get(Usuario, pedido.clienteId).pontos -= pedido.pontosGerados
+        pedido.pontosGerados = 0
     pedido.status = "CANCELADO"
     registrar_log(db, usuario.id, "PEDIDO_CANCELADO", "pedido", pedido.id)
     db.commit()
     return pedido
+
+#Funções de pagamento mokc
+def pagar(db: Session, usuario, dados):
+    pedido = buscar_pedido(db, usuario, dados.pedidoId)
+    if pedido.status not in PODE_PAGAR:
+        raise erro(409, "Pedido em " + pedido.status + " não aceita pagamento.")
+    pagamento = Pagamento(pedidoId=pedido.id, formaPagamento=dados.formaPagamento, valor=pedido.valorTotal)
+    try:
+        resposta = infra.pagar_no_gateway(pedido.valorTotal, dados.simulacao)
+    except infra.GatewayIndisponivel:
+        pagamento.status = "ERRO_GATEWAY"
+        pagamento.mensagem = "Serviço de pagamento indisponível."
+        db.add(pagamento)
+        registrar_log(db, usuario.id, "PAGAMENTO_ERRO_GATEWAY", "pedido", pedido.id)
+        db.commit()
+        raise erro(503, "Serviço de pagamento indisponível. O pedido foi mantido; tente novamente.")
+    pagamento.codigoTransacao = resposta["codigo"]
+    pagamento.mensagem = resposta["mensagem"]
+    if resposta["aprovado"]:
+        pagamento.status = "APROVADO"
+        pedido.status = "PAGO"
+        ganhar_pontos(db, pedido)
+    else:
+        pagamento.status = "RECUSADO"
+        pedido.status = "PAGAMENTO_RECUSADO"
+    db.add(pagamento)
+    db.flush()
+    registrar_log(db, usuario.id, "PAGAMENTO_" + pagamento.status, "pedido", pedido.id, pagamento.codigoTransacao)
+    db.commit()
+    return {"id": pagamento.id, "pedidoId": pedido.id, "status": pagamento.status, "statusPedido": pedido.status,
+            "valor": pagamento.valor, "formaPagamento": pagamento.formaPagamento,
+            "codigoTransacao": pagamento.codigoTransacao, "mensagem": pagamento.mensagem}
+
+#Funções de fidelidade
+def ganhar_pontos(db: Session, pedido):
+    cliente = db.get(Usuario, pedido.clienteId) if pedido.clienteId else None
+    if cliente is not None and cliente.consentimentoFidelidade:
+        pedido.pontosGerados = int(pedido.valorTotal)  #Junta 1 ponto a cada R$1 gasto
+        cliente.pontos += pedido.pontosGerados
+
+def resgatar_pontos(db: Session, usuario, pontos):
+    if not usuario.consentimentoFidelidade:
+        raise erro(403, "Ative o consentimento do programa de fidelidade para resgatar pontos.")
+    if pontos > usuario.pontos:
+        raise erro(409, "Saldo insuficiente: você tem " + str(usuario.pontos) + " ponto(s).")
+    usuario.pontos -= pontos
+    registrar_log(db, usuario.id, "PONTOS_RESGATADOS", "usuario", usuario.id, str(pontos) + " pontos")
+    db.commit()
+    return {"pontosResgatados": pontos, "descontoGerado": round(pontos * VALOR_PONTO, 2), "saldoPontos": usuario.pontos}

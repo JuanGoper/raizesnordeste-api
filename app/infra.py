@@ -2,6 +2,7 @@
 
 import os
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 import bcrypt
 import jwt
 from dotenv import load_dotenv
@@ -41,3 +42,15 @@ def criar_token(usuario_id):
 
 def ler_token(token):
     return jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+
+#Regras do pagamento simulado (mock)
+class GatewayIndisponivel(Exception):
+    """O serviço externo de pagamento está fora do ar."""
+
+def pagar_no_gateway(valor, simulacao): #Simulação
+    if simulacao == "INDISPONIVEL":
+        raise GatewayIndisponivel()
+    codigo = "MOCK-" + uuid4().hex[:10].upper()
+    if simulacao == "RECUSADO":
+        return {"aprovado": False, "codigo": codigo, "mensagem": "Pagamento recusado (simulado)."}
+    return {"aprovado": True, "codigo": codigo, "mensagem": "Pagamento aprovado (simulado)."}

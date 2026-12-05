@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.security import HTTPBearer
 from sqlalchemy.orm import Session
 from app import infra, schemas, services
-from app.domain import Usuario, Unidade, Produto
+from app.domain import Usuario, Unidade, Produto, VALOR_PONTO
 
 #Autenticação por token JWT
 bearer = HTTPBearer(auto_error=False)
@@ -133,4 +133,23 @@ def atualizar_status(pedido_id: int, dados: schemas.StatusIn, usuario=Depends(us
 def cancelar(pedido_id: int, usuario=Depends(usuario_logado), db: Session = Depends(infra.get_db)):
     return services.cancelar_pedido(db, usuario, pedido_id)
 
-TODAS = [auth, usuarios, unidades, produtos, estoque, pedidos]
+#/pagamentos
+pagamentos = APIRouter(prefix="/pagamentos", tags=["Pagamentos (mock)"])
+
+@pagamentos.post("", response_model=schemas.PagamentoOut, status_code=201,
+                 summary="Solicita o pagamento ao serviço externo SIMULADO (aprovado, recusado ou indisponível)")
+def pagar(dados: schemas.PagamentoIn, usuario=Depends(usuario_logado), db: Session = Depends(infra.get_db)):
+    return services.pagar(db, usuario, dados)
+
+#/fidelidade
+fidelidade = APIRouter(prefix="/fidelidade", tags=["Fidelidade"])
+
+@fidelidade.get("/saldo", response_model=schemas.SaldoOut, summary="Saldo de pontos do usuário logado")
+def saldo(usuario=Depends(usuario_logado)):
+    return {"saldoPontos": usuario.pontos, "valorEquivalente": round(usuario.pontos * VALOR_PONTO, 2)}
+
+@fidelidade.post("/resgatar", response_model=schemas.ResgateOut, summary="Resgata pontos (exige consentimento)")
+def resgatar(dados: schemas.ResgateIn, usuario=Depends(usuario_logado), db: Session = Depends(infra.get_db)):
+    return services.resgatar_pontos(db, usuario, dados.pontos)
+
+TODAS = [auth, usuarios, unidades, produtos, estoque, pedidos, pagamentos, fidelidade]
