@@ -1,5 +1,5 @@
 #Camada de aplicação, com as regras de cada oepração da API (dados, caminhos, comunicação com o banco, erros
-
+import secrets
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from app import infra
@@ -42,6 +42,21 @@ def fazer_login(db: Session, dados):
     registrar_log(db, usuario.id, "LOGIN", "usuario", usuario.id)
     db.commit()
     return infra.criar_token(usuario.id)
+
+def definir_consentimento(db: Session, usuario, aceito):
+    usuario.consentimentoFidelidade = aceito
+    usuario.dataConsentimento = agora()
+    registrar_log(db, usuario.id, "CONSENTIMENTO_FIDELIDADE", "usuario", usuario.id, "aceito=" + str(aceito))
+    db.commit()
+
+def anonimizar(db: Session, usuario):
+    usuario.nome = "Usuário anonimizado"
+    usuario.email = "anonimo-" + str(usuario.id) + "@anonimizado.invalid"
+    usuario.senhaHash = infra.gerar_hash(secrets.token_urlsafe(16))
+    usuario.ativo = False
+    usuario.consentimentoFidelidade = False
+    registrar_log(db, usuario.id, "USUARIO_ANONIMIZADO", "usuario", usuario.id)
+    db.commit()
 
 #Funções para unidades, produtos e estoques
 def criar_unidade(db: Session, usuario, dados):
@@ -221,3 +236,10 @@ def resgatar_pontos(db: Session, usuario, pontos):
     registrar_log(db, usuario.id, "PONTOS_RESGATADOS", "usuario", usuario.id, str(pontos) + " pontos")
     db.commit()
     return {"pontosResgatados": pontos, "descontoGerado": round(pontos * VALOR_PONTO, 2), "saldoPontos": usuario.pontos}
+
+#Função de auditoria
+def listar_logs(db: Session, acao, page, limit):
+    consulta = db.query(LogAuditoria)
+    if acao:
+        consulta = consulta.filter(LogAuditoria.acao == acao)
+    return paginar(consulta.order_by(LogAuditoria.id.desc()), page, limit)

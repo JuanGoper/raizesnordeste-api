@@ -34,6 +34,9 @@ class UsuarioOut(Saida): #Não retorna senha
     perfil: str
     pontos: int
 
+class ConsentimentoIn(BaseModel):
+    fidelidade: bool
+
 #Clasess de dados de unidades, produtos e estoques
 class UnidadeIn(BaseModel):
     nome: str = Field(min_length=2, max_length=120)
@@ -137,3 +140,18 @@ class ResgateOut(BaseModel):
 class SaldoOut(BaseModel):
     saldoPontos: int
     valorEquivalente: float
+
+class LogOut(Saida):
+    id: int
+    usuarioId: Optional[int]
+    acao: str
+    entidade: str
+    entidadeId: Optional[int]
+    detalhes: Optional[str]
+    criadoEm: datetime
+
+class LogPagina(BaseModel):
+    items: List[LogOut]
+    page: int
+    limit: int
+    total: int

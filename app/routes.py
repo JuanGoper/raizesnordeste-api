@@ -50,6 +50,15 @@ usuarios = APIRouter(prefix="/usuarios", tags=["Usuários"])
 @usuarios.get("/me", response_model=schemas.UsuarioOut, summary="Dados do usuário logado")
 def meus_dados(usuario=Depends(usuario_logado)):
     return usuario
+
+@usuarios.patch("/me/consentimento", status_code=204, summary="Dá ou retira o consentimento da fidelidade (LGPD)")
+def consentimento(dados: schemas.ConsentimentoIn, usuario=Depends(usuario_logado), db: Session = Depends(infra.get_db)):
+    services.definir_consentimento(db, usuario, dados.fidelidade)
+
+@usuarios.delete("/me", status_code=204, summary="Anonimiza os dados pessoais do próprio usuário (LGPD)")
+def anonimizar(usuario=Depends(usuario_logado), db: Session = Depends(infra.get_db)):
+    services.anonimizar(db, usuario)
+
 #/unidades
 unidades = APIRouter(prefix="/unidades", tags=["Unidades"])
 
@@ -152,4 +161,13 @@ def saldo(usuario=Depends(usuario_logado)):
 def resgatar(dados: schemas.ResgateIn, usuario=Depends(usuario_logado), db: Session = Depends(infra.get_db)):
     return services.resgatar_pontos(db, usuario, dados.pontos)
 
-TODAS = [auth, usuarios, unidades, produtos, estoque, pedidos, pagamentos, fidelidade]
+#/auditoria
+auditoria = APIRouter(prefix="/auditoria", tags=["Auditoria"])
+
+@auditoria.get("", response_model=schemas.LogPagina, summary="Consulta a trilha de auditoria (somente ADMIN)")
+def consultar_auditoria(acao: Optional[str] = None, page: int = Depends(pagina), limit: int = Depends(tamanho),
+                        usuario=Depends(usuario_logado), db: Session = Depends(infra.get_db)):
+    checar_perfil(usuario, "ADMIN")
+    return services.listar_logs(db, acao, page, limit)
+
+TODAS = [auth, usuarios, unidades, produtos, estoque, pedidos, pagamentos, fidelidade, auditoria]
