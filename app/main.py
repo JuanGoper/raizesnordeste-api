@@ -23,6 +23,17 @@ app = FastAPI(title="Raízes do Nordeste - API Back-end", version="1.0.0", lifes
 for rota in routes.TODAS:
     app.include_router(rota)
 
+#Rota para mensagem inicial
+@app.get("/", tags=["Inicial"])
+async def inicio():
+    return {
+        "projeto": "Raízes do Nordeste",
+        "mensagem": "API funcionando corretamente!",
+        "status": "Online",
+        "versao": "1.0.0",
+        "documentacao": "/docs"
+    }
+
 #Regras para apresentação dos erros em padrão
 def erro_json(request, status, mensagem, detalhes=None):
     return JSONResponse(status_code=status, content={
